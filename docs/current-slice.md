@@ -51,7 +51,7 @@ A count at the start of the slice found none of these, so the survey has no task
 Comments:
 
 * [x] count the `//`, `///` and `//!` lines in each crate under `crates/`, and add one task per crate that has any
-* [ ] survey the recipe comments in `Justfile` and `just/*.just` for help that spans more than one line, and for comments in recipe bodies or above variables
+* [x] survey the recipe comments in `Justfile` and `just/*.just` for help that spans more than one line, and for comments in recipe bodies or above variables
 * [ ] survey `model-conversion/*.py` and `crates/skeet-appraise/static/*.js` for comments
 * [ ] survey the comments in each crate's `Cargo.toml` for any that do not mark a deviation from the workspace
 
@@ -129,6 +129,15 @@ No crate holds a doctest or commented-out code.
 * [ ] absorb or delete the comments in `test-support`: 22 lines in 1 file
 * [ ] absorb or delete the comments in `text-detection`: 21 lines in 3 files
 * [ ] absorb or delete the comments in `web-support`: 53 lines in 2 files
+
+Justfile comments. Fourteen recipes have one line of help and keep it. No recipe body holds a
+comment.
+
+* [ ] cut the help for `generate-fallback-preview` (`just/feed.just`), `publish-r2` (`just/publish.just`) and `train-replicated` (`just/refine.just`) to one line each, and move the rest to `docs/`
+* [ ] absorb or delete the comments above `LOCAL_OTEL_RESOURCE_ATTRS` (`Justfile`) and `NAMESPACE` (`just/cluster.just`)
+* [ ] turn the free-standing comment above `prune` (`just/prune.just`) into its one-line help
+* [ ] absorb or delete the section dividers in `Justfile`, `just/cluster.just` and `just/cluster-deploy.just`
+* [ ] move the file-header notes in `just/cluster.just`, `just/cluster-deploy.just`, `just/container.just`, `just/local.just`, `just/observability.just`, `just/refine.just`, `just/secrets.just` and `just/store.just` to `docs/`, or delete them, with the promotion note in `just/refine.just` going to `docs/versioning.md`
 
 #### Wrap-up
 
