@@ -57,7 +57,7 @@ Comments:
 
 Lints and panics:
 
-* [ ] survey `[workspace.lints]` in `Cargo.toml` for the missing `allow_attributes` and `allow_attributes_without_reason`, and each crate's `Cargo.toml` for `[lints] workspace = true`
+* [x] survey `[workspace.lints]` in `Cargo.toml` for the missing `allow_attributes` and `allow_attributes_without_reason`, and each crate's `Cargo.toml` for `[lints] workspace = true`
 * [ ] survey the 35 `#[allow(clippy::expect_used)]` and `#[allow(clippy::unwrap_used)]` attributes, each to become an `#[expect]` with a reason or to go
 * [ ] survey the `#![allow]` in `crates/skeet-store/src/test_utils.rs` and `crates/face-detection/src/lib.rs` against the cases `rust.md` allows
 * [ ] survey the `.unwrap()` and `.expect(` calls outside tests, across 91 files, for each one to become a `thiserror` error, an `unwrap()` under an `#[expect]`, or a `const fn checked`
@@ -150,6 +150,13 @@ stays out. The survey found a placeholder that `uv init` left, which no rule cov
 
 * [ ] cut the comment on `deadpool-redis` in the workspace `Cargo.toml` to what would break without its TLS features, dropping the `HACK:` label and the commentary
 * [ ] replace the pointer comment on `deadpool-redis` in `crates/skeet-appraise/Cargo.toml` with what would break, or delete it, now that `src/available_feeds.rs` imports the crate
+
+Workspace lints. `[workspace.lints.clippy]` denies `unwrap_used` and `expect_used`, and 16 of the
+18 crates take it.
+
+* [ ] give `crates/build-support/Cargo.toml` `[lints] workspace = true`
+* [ ] give `crates/test-support/Cargo.toml` `[lints] workspace = true`, allowing `unwrap_used` and `expect_used` once at the root of `src/lib.rs`, since only tests use the crate
+* [ ] add `allow_attributes` and `allow_attributes_without_reason` to `[workspace.lints.clippy]`, only after the `#[allow]` tasks land, since `just clippy` denies warnings
 
 #### Wrap-up
 
