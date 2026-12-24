@@ -101,6 +101,24 @@ This creates the `production` namespace, installs the 1Password Connect + Operat
 just cluster-secret-status
 ```
 
+### Rotating the GHCR token
+
+The classic PAT `bobby-ghcr-pat-1` authenticates both the local Docker login and the cluster's
+`ghcr-pull-secret`. Once it expires, `docker buildx --push` fails with
+`failed to fetch oauth token: denied: denied`.
+
+`ghcr-pull-secret` is a plain Secret that `just cluster-ghcr-secret-install` creates, not a
+`OnePasswordItem`. A new value in 1Password therefore reaches neither the Docker login nor the
+cluster until steps 3 and 4 run:
+
+1. In GitHub, regenerate `bobby-ghcr-pat-1`, keeping its name and its `write:packages` and
+   `read:packages` scopes.
+2. Update the password field of the 1Password item `op://Dev/bobby-ghcr-pat-1`.
+3. Run `just ghcr-login` to refresh the local Docker login from 1Password.
+4. Run `just cluster-ghcr-secret-install` to replace the cluster's pull secret.
+
+Running pods keep their cached images. The pull secret takes effect on the next pull or rollout.
+
 ## Deploy workloads
 
 ```sh
