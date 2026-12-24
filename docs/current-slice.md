@@ -85,8 +85,8 @@ Structure:
 
 Binaries and flags:
 
-* [ ] survey duration flags and config values for a count of seconds or minutes, in `skeet-prune/src/bin/pruner.rs`, `skeet-publish/src/bin/skeet_publish.rs`, `skeet-refine/src/bin/live_refine.rs`, the two `prom.rs` files, `observability/src/tempo.rs` and `skeet-feed/src/handlers.rs`
-* [ ] survey binaries, the library code they call, and tests for messages that name a recipe or other caller, starting from the two string literals that contain `just <recipe>`
+* [x] survey duration flags and config values for a count of seconds or minutes, in `skeet-prune/src/bin/pruner.rs`, `skeet-publish/src/bin/skeet_publish.rs`, `skeet-refine/src/bin/live_refine.rs`, the two `prom.rs` files, `observability/src/tempo.rs` and `skeet-feed/src/handlers.rs`
+* [x] survey binaries, the library code they call, and tests for messages that name a recipe or other caller, starting from the two string literals that contain `just <recipe>`
 
 Toolchain and dependencies:
 
@@ -272,6 +272,21 @@ Feature switches:
 
 * [ ] give GitHub OAuth in `skeet-appraise/src/bin/skeet_appraise.rs` a flag of its own, in place of switching it on when the client ID, secret and admin users are all present, and read `--admin-users` as a list
 * [ ] give Plausible analytics in `skeet-feed/src/bin/skeet_feed.rs` a flag of its own, in place of switching it on when `--plausible-script-url` is present
+
+Durations. No crate depends on `humantime` yet. The `timestamp_ms` fields in both `prom.rs`
+files and `target_epoch_ms` in `skeet-feed/src/handlers.rs` are points in time on a wire format,
+and stay.
+
+* [ ] add `humantime` to `[workspace.dependencies]`
+* [ ] read the duration flags as `humantime` text, renamed without their unit: `--status-interval-secs`, `--statistics-flush-secs` and `--drain-timeout-secs` in `skeet-prune/src/bin/pruner.rs`, `--interval-secs` and `--existence-ttl-secs` in `skeet-publish/src/bin/skeet_publish.rs`, and `--interval-secs` in `skeet-refine/src/bin/live_refine.rs`
+* [ ] read `--lookback-minutes` in `observability/src/bin/trace-summary.rs` and `--minutes` in `skeet-store/src/bin/show-prune-statistics.rs` as `humantime` text, and change the recipe arguments in `just/observability.just` and `just/store.just` to match
+* [ ] take a `Duration` in place of `lookback_secs` in `observability/src/tempo.rs` and `max_age_hours` in the `scored_view` port and its Lance adapter in `skeet-store`
+
+Messages that name a caller. `abort-multipart-uploads` names its own `--abort` flag, which a
+binary may do.
+
+* [ ] state only the missing env var in the error in `observability/src/bin/trace-summary.rs`, which names `op run` and an env file
+* [ ] state only the missing blocklist JSON in the panic in `skeet-prune/tests/blocklist.rs`, which names the `cargo run` that writes it
 
 #### Wrap-up
 
