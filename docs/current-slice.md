@@ -61,17 +61,17 @@ Lints and panics:
 * [x] survey the 35 `#[allow(clippy::expect_used)]` and `#[allow(clippy::unwrap_used)]` attributes, each to become an `#[expect]` with a reason or to go
 * [x] survey the `#![allow]` in `crates/skeet-store/src/test_utils.rs` and `crates/face-detection/src/lib.rs` against the cases `rust.md` allows
 * [x] survey the `.unwrap()` and `.expect(` calls outside tests, across 91 files, for each one to become a `thiserror` error, an `unwrap()` under an `#[expect]`, or a `const fn checked`
-* [ ] survey the two `Uuid::from_u128` constants for derivation from a name, or a `uuid!` literal
+* [x] survey the two `Uuid::from_u128` constants for derivation from a name, or a `uuid!` literal
 
 Types and errors:
 
-* [ ] survey public structs and function parameters for a bare `String`, `f32` or `f64` that wants a newtype, and each newtype parsed from a string for `FromStr` and `new`
-* [ ] survey function parameters for a bare `bool` or `Option` whose meaning is opaque at the call site
-* [ ] survey public types for `Debug`, and for the common traits that apply but are not derived
-* [ ] survey functions that return `bool` for success, and return enums that hold a failure variant
-* [ ] survey library crates for errors that are not `thiserror` enums
-* [ ] survey for sentinel values (`0`, `-1`, `""`) that stand for absence where an `Option` fits
-* [ ] survey the 16 `filter_map` and 25 `unwrap_or_default` calls for a failure dropped or replaced with a default
+* [x] survey public structs and function parameters for a bare `String`, `f32` or `f64` that wants a newtype, and each newtype parsed from a string for `FromStr` and `new`
+* [x] survey function parameters for a bare `bool` or `Option` whose meaning is opaque at the call site
+* [x] survey public types for `Debug`, and for the common traits that apply but are not derived
+* [x] survey functions that return `bool` for success, and return enums that hold a failure variant
+* [x] survey library crates for errors that are not `thiserror` enums
+* [x] survey for sentinel values (`0`, `-1`, `""`) that stand for absence where an `Option` fits
+* [x] survey the 16 `filter_map` and 25 `unwrap_or_default` calls for a failure dropped or replaced with a default
 
 Structure:
 
@@ -185,6 +185,57 @@ allows. `allow_attributes` passes over an inner attribute, but
 `unwrap()` and `expect()` calls outside tests: nothing more to change. `just clippy` passes with
 `unwrap_used` and `expect_used` denied, so each call outside a test sits under an attribute above,
 in `crates/text-detection/build.rs`, or in `test-support`.
+
+`Uuid::from_u128`: nothing to change. Both calls build arbitrary IDs in proptest strategies in
+`shared/src/image_id.rs`, and no UUID constant exists elsewhere.
+
+Newtypes. Parsers and constructors that take `&str` as their input stay as they are.
+
+* [ ] give `Face` (`face-detection/src/lib.rs`) and `Detection` (`face-detection/src/postprocess.rs`) a typed box and score in place of five `f32` fields each
+* [ ] parse the HTTP query structs into domain types where they enter: `AdminQuery`, `AppraiseQuery`, `CallbackQuery` and `LoginQuery` in `skeet-appraise`, and `FeedSkeletonQuery` in `skeet-feed`
+* [ ] carry typed values instead of formatted strings in `AdminRow` (`skeet-appraise/src/admin.rs`) and `HomeEntry` (`skeet-appraise/src/handlers.rs`), with each optional band reaching the template as an `Option` instead of `""`
+* [ ] type the URLs and secrets in `OAuthConfig`, `AppraiseProject`, `StoreArgs` and `FeedParams`, and the `url` that `connect` takes in `skeet-publish/src/redis_client.rs`
+* [ ] type the IDs and times in the Tempo response structs in `observability/src/tempo.rs`, parsing `start_time_unix_nano` and `end_time_unix_nano` where they enter instead of defaulting a failure to 0
+* [ ] type `CostEntry` in `openai-exporter/src/openai.rs`: `amount_usd` as money, and `line_item` and `project_id` as `Option`s instead of `""`
+* [ ] take `ModelName` from `shared` in place of a model `&str` or `String` in `temperature_for`, `build_candidate_model`, `LlmMetrics::record_success`, `LlmMetrics::record_error` and `TrainingInputs`, all in `skeet-refine`
+* [ ] take a typed value in place of `&str` in `PublishMetrics::record_list_size`, `OAuthConfig::is_allowed`, `set_etag` and `RefineModels::insert_unverified`
+* [ ] give `ModelName`, `RefinePrompt`, `Label` and `ModerationLabel` in `shared` a `FromStr`, and a `new` that refuses an empty string
+
+Parameters:
+
+* [ ] replace the `bool` parameters of `ConfusionMatrix::record` (`eval/src/confusion.rs`), `missing_note` (`skeet-appraise/src/handlers.rs`) and `FeedSource::skeleton` (`skeet-publish/src/source.rs`) with two-variant enums
+
+The `Option` parameters read clearly at their call sites, and stay.
+
+Traits:
+
+* [ ] implement `Debug` on the 41 public types in `skeet-appraise` and `skeet-feed` that lack it, mostly middleware layers, services and extractors
+* [ ] implement `Debug` on the 33 public types in the other crates that lack it, mostly clients, metrics handles and pipeline stages
+* [ ] derive `Hash` on the value newtypes in `shared`, `eval` and `cloudflare-exporter` that lack it, and `PartialEq` on `Percentage`
+* [ ] derive `Clone`, `PartialEq` and `Eq` on the error types that lack them, in `shared`, `eval`, `skeet-publish`, `skeet-refine` and `skeet-appraise`
+
+Outcomes and errors:
+
+* [ ] return an outcome that keeps an inconclusive check apart from a definite answer, in place of a `bool` that folds in a failure, from `probe_one_skeet` (`bluesky/src/existence/skeet_prober.rs`) and `already_exists` (`skeet-prune/src/persistence.rs`)
+* [ ] move `MetaFilterOutcome::FetchFailed` in `skeet-prune/src/pipeline/prune_meta_stage.rs` to the `Err` side of a `Result`
+* [ ] replace `Box<dyn std::error::Error>` with a `thiserror` enum in the library code of `bluesky/src/firehose.rs` and `skeet-refine/src/train/refinement.rs`
+
+Failures replaced with a default. The other `filter_map` and `unwrap_or_default` calls look up
+keys or join maps, where a missing entry is expected.
+
+* [ ] keep the parse failure in `skeet-prune/src/bin/add_to_blocklist.rs`, where a blocklist that fails to parse becomes an empty one, which the binary then saves over the file
+* [ ] return an error from `CdnSkeetProber::new` and `CdnImageProber::new` in `bluesky/src/existence/` when the HTTP client fails to build, in place of a default client with no timeout
+* [ ] keep the read failure where an error path reads a response body with `text().await.unwrap_or_default()`, in `bluesky/src/post_thread.rs`, both `prom.rs` files and `openai-exporter/src/openai.rs`
+* [ ] return an error for a bucket timestamp out of range in `openai-exporter/src/openai.rs`, in place of the epoch
+* [ ] return an error or `None` from `Usd::ratio_as_f64` and `Usd::ratio_floor` (`eval/src/usd.rs`) for a ratio that does not fit, in place of 0
+* [ ] refuse a `run_at` before 1970 in `RunId::from_run_at` (`eval/src/results.rs`), in place of clamping it to 0
+* [ ] report the list names that `PublishedListCatalog` (`skeet-publish/src/published_list_catalog.rs`) fails to parse, in place of dropping them
+* [ ] report the directory entries that fail to read in `skeet-prune/src/bin/classify_examples.rs`, in place of dropping them
+
+Sentinels:
+
+* [ ] decide whether `detected_text` in `ImageRecord` and `StoredImageSummary` (`skeet-store/src/model/image.rs`) becomes an `Option`, so an image the text detector never saw differs from one with no text, since the change reaches the store schema
+* [ ] omit the `bucket` label in `cloudflare-exporter/src/prom.rs` when the operation has no bucket, in place of `""`
 
 #### Wrap-up
 
