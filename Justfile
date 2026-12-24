@@ -26,6 +26,10 @@ import 'just/cluster-deploy.just'
 default:
     just --list
 
+# Launch Claude Code under the safehouse sandbox, with read/write access to this checkout.
+claude:
+    safehouse claude --permission-mode auto
+
 download-models:
     mkdir -p models
     curl -L -o models/face_detection_yunet_2023mar.onnx "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx"
