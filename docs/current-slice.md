@@ -99,9 +99,9 @@ Tests:
 
 Baselines and docs:
 
-* [ ] survey each crate against the [Rust API Guidelines checklist](https://rust-lang.github.io/api-guidelines/checklist.html), leaving out what the tasks above already cover
-* [ ] survey each crate against the [Microsoft Pragmatic Rust Guidelines](https://microsoft.github.io/rust-guidelines/), leaving out what the tasks above already cover
-* [ ] survey `docs/next-slices.md` and `docs/completed-slices-*.md` against `slices.md`
+* [x] survey each crate against the [Rust API Guidelines checklist](https://rust-lang.github.io/api-guidelines/checklist.html), leaving out what the tasks above already cover
+* [x] survey each crate against the [Microsoft Pragmatic Rust Guidelines](https://microsoft.github.io/rust-guidelines/), leaving out what the tasks above already cover
+* [x] survey `docs/next-slices.md` and `docs/completed-slices-*.md` against `slices.md`
 
 #### Changes
 
@@ -297,7 +297,7 @@ Shared dependencies:
 
 * [ ] declare `async-trait` in `skeet-store`, and `futures` in `skeet-store` and `skeet-refine`, through the workspace entries that the other crates use
 * [ ] move `prometheus-reqwest-remote-write`, which `cloudflare-exporter` and `openai-exporter` both declare, to `[workspace.dependencies]`
-* [ ] move `skeet-store`, which five crates declare by path, to `[workspace.dependencies]`
+* [ ] move `skeet-store`, which five crates declare by path, and `face-detection`, `skin-detection` and `text-detection`, which `skeet-prune` declares by path, to `[workspace.dependencies]`
 
 Tests. Every test that starts a container carries `_docker` in its name, and the integration
 tests in `skeet-appraise` and `skeet-feed` drive and check the app through HTTP. They seed the
@@ -306,6 +306,35 @@ already round-trip every variant in a test.
 
 * [ ] add a proptest that each value round-trips through `Display` and `FromStr`, for `AccountTag` and `BucketName` (`cloudflare-exporter`), `BlueskyCid` (`shared`), `ImageUrl` (`bluesky`), `Limit` (`skeet-publish`), `ModelProvider` (`shared`), and `Purpose`, `RunId`, `SnapshotId` and `Usd` (`eval`)
 * [ ] round-trip every `RejectionCategory` variant through `Display` and `FromStr` in a test in `shared/src/rejection.rs`
+
+Baselines. The checklists are the Rust API Guidelines' 50 items and version 2026.6 of the
+Microsoft Pragmatic Rust Guidelines' 90 items. Many items repeat a rule surveyed above, and add
+no task. These stay as they are:
+
+- **Overridden by the shared rules.** The documentation items (`C-CRATE-DOC`, `C-EXAMPLE`,
+  `C-FAILURE`, `M-MODULE-DOCS`, `M-CANONICAL-DOCS`, `M-FIRST-DOC-SENTENCE`, `M-DOC-INLINE` and
+  `M-DOCUMENTED-MAGIC`) give way to `does-it-bring-joy.md`. `M-ERRORS-CANONICAL-STRUCTS` gives
+  way to the `thiserror` enums, and `M-APP-ERROR` to `Box<dyn Error>` in binaries, that
+  `rust.md` asks for.
+- **For published crates.** No crate is published, so `C-METADATA`, `C-RELNOTES`, `C-STABLE`,
+  `C-PERMISSIVE` and `C-SEALED` do not apply.
+- **Nothing to check.** The code has no macros, FFI or `unsafe`.
+- **Waiting on a measurement.** The performance items, `M-MIMALLOC-APPS` and `M-TARGET-CPU`.
+- **By design.** The `dyn` ports that `M-DI-HIERARCHY` ranks last are the layout that
+  `docs/skeet-store-architecture.md` describes. The extractor newtypes with a `pub` field guard
+  no invariant.
+
+* [ ] decide which lints that `M-STATIC-VERIFICATION` recommends join `[workspace.lints]`, after reading its list
+* [ ] make private each module whose items its `lib.rs` re-exports, so each item has one path (`M-SINGLE-ITEM-PATH`): three in `bluesky`, six in `shared`, `versioned_cache` in `skeet-store` and `conditional_get` in `web-support`
+* [ ] rename `VersionedCache::get_cached_if_current` (`skeet-store/src/versioned_cache.rs`) to drop its `get_` prefix (`C-GETTER`)
+* [ ] replace the `Deref` on `RejectionCategories` (`shared/src/rejection.rs`), which is no smart pointer, with methods (`C-DEREF`)
+* [ ] return the health report from `skeet-store/src/health.rs` for its binary to print, in place of printing from the library (`M-LOG-NOT-PRINT`)
+* [ ] turn the five log calls that format their values into the message into structured fields, in `shared/src/tracing.rs`, `skeet-prune/src/pipeline/firehose_stage.rs`, `prune_meta_stage.rs`, `prune_image_stage.rs` and `skeet-prune/src/status.rs` (`M-LOG-STRUCTURED`)
+* [ ] convert errors through `From` in place of the nine `map_err` calls in `skeet-feed/src/feed_config.rs`, `skeet-appraise/src/auth_config.rs` and `text-detection/src/lib.rs`, where the variant wraps its source (`M-FROM-ERROR`)
+* [ ] give `OtelGuard` and `MetricsGuard` (`shared/src/tracing.rs`) a `shutdown` that returns its error, since their `Drop` blocks while it flushes (`C-DTOR-BLOCK`)
+
+Slice docs: nothing to change. `docs/next-slices.md` holds one milestone with its Target, then
+`# Unassigned` last, and each milestone so far has its own completed-slices doc.
 
 #### Wrap-up
 
