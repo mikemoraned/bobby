@@ -59,7 +59,7 @@ Lints and panics:
 
 * [x] survey `[workspace.lints]` in `Cargo.toml` for the missing `allow_attributes` and `allow_attributes_without_reason`, and each crate's `Cargo.toml` for `[lints] workspace = true`
 * [x] survey the 35 `#[allow(clippy::expect_used)]` and `#[allow(clippy::unwrap_used)]` attributes, each to become an `#[expect]` with a reason or to go
-* [ ] survey the `#![allow]` in `crates/skeet-store/src/test_utils.rs` and `crates/face-detection/src/lib.rs` against the cases `rust.md` allows
+* [x] survey the `#![allow]` in `crates/skeet-store/src/test_utils.rs` and `crates/face-detection/src/lib.rs` against the cases `rust.md` allows
 * [ ] survey the `.unwrap()` and `.expect(` calls outside tests, across 91 files, for each one to become a `thiserror` error, an `unwrap()` under an `#[expect]`, or a `const fn checked`
 * [ ] survey the two `Uuid::from_u128` constants for derivation from a name, or a `uuid!` literal
 
@@ -174,6 +174,13 @@ narrowest item, with its message turned into the reason.
 * [ ] return an error naming the missing image from `labelled_scores` in `skeet-refine/src/train/scoring.rs`, which panics when the scores lack one
 * [ ] return an error from `skeet-prune/src/bin/classify_examples.rs` for a path with no file name
 * [ ] delete the `#[allow(clippy::unwrap_used)]` on `flush_and_collect` in `test-support/src/lib.rs`, once the crate allows both lints at its root
+
+Module-level `#![allow]` attributes. Two modules carry them, and both fit a case `rust.md`
+allows. `allow_attributes` passes over an inner attribute, but
+`allow_attributes_without_reason` does not.
+
+* [ ] merge the two `#![allow]` attributes on `model` in `crates/face-detection/src/lib.rs` into one that also names `allow_attributes` and `allow_attributes_without_reason`, with its comment turned into the reason
+* [ ] give the `#![allow(clippy::expect_used)]` in `crates/skeet-store/src/test_utils.rs` a reason, in place of its four-line comment, since only tests and the `test-helpers` feature build the module
 
 #### Wrap-up
 
