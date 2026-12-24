@@ -90,8 +90,8 @@ Binaries and flags:
 
 Toolchain and dependencies:
 
-* [ ] survey `rust-toolchain.toml` (`1.94`) against the latest stable Rust, and the workspace edition against the latest edition
-* [ ] survey crate dependencies that two or more crates share but `[workspace.dependencies]` does not hold
+* [x] survey `rust-toolchain.toml` (`1.94`) against the latest stable Rust, and the workspace edition against the latest edition
+* [x] survey crate dependencies that two or more crates share but `[workspace.dependencies]` does not hold
 
 Tests:
 
@@ -287,6 +287,17 @@ binary may do.
 
 * [ ] state only the missing env var in the error in `observability/src/bin/trace-summary.rs`, which names `op run` and an env file
 * [ ] state only the missing blocklist JSON in the panic in `skeet-prune/tests/blocklist.rs`, which names the `cargo run` that writes it
+
+Toolchain. `rust-toolchain.toml` pins `1.94`, and the latest stable is `1.101.0`, released on
+2026-12-22. The workspace edition, `2024`, is the latest that stable offers.
+
+* [ ] raise the `channel` in `rust-toolchain.toml` to `1.101`, and fix what the new compiler and Clippy report
+
+Shared dependencies:
+
+* [ ] declare `async-trait` in `skeet-store`, and `futures` in `skeet-store` and `skeet-refine`, through the workspace entries that the other crates use
+* [ ] move `prometheus-reqwest-remote-write`, which `cloudflare-exporter` and `openai-exporter` both declare, to `[workspace.dependencies]`
+* [ ] move `skeet-store`, which five crates declare by path, to `[workspace.dependencies]`
 
 #### Wrap-up
 
