@@ -51,9 +51,9 @@ test: test-doc-links
 test-no-docker: test-doc-links
     cargo nextest run --release --features integ --profile no-docker
 
-# Check that every link between the docs resolves.
+# Check that every link between the docs, and between the shared Claude Code files, resolves.
 test-doc-links:
-    doclinks .
+    doclinks . .claude/shared
 
 end_to_end_test: end_to_end_test_cloudflare end_to_end_test_openai end_to_end_test_feed_staging end_to_end_test_appraise_staging
 
