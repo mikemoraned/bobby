@@ -38,16 +38,21 @@ convert-models: download-models
 prerequisites: convert-models
     brew install protobuf openssl cargo-nextest gettext
     cargo install --locked cargo-mutants
+    cargo install --git https://github.com/mikemoraned/doclinks
 
 build:
     cargo build --quiet
 
-test:
+test: test-doc-links
     cargo nextest run --release --features integ
 
 # Omits tests marked _docker; safe to run without Docker
-test-no-docker:
+test-no-docker: test-doc-links
     cargo nextest run --release --features integ --profile no-docker
+
+# Check that every link between the docs resolves.
+test-doc-links:
+    doclinks .
 
 end_to_end_test: end_to_end_test_cloudflare end_to_end_test_openai end_to_end_test_feed_staging end_to_end_test_appraise_staging
 
