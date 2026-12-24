@@ -58,7 +58,7 @@ Comments:
 Lints and panics:
 
 * [x] survey `[workspace.lints]` in `Cargo.toml` for the missing `allow_attributes` and `allow_attributes_without_reason`, and each crate's `Cargo.toml` for `[lints] workspace = true`
-* [ ] survey the 35 `#[allow(clippy::expect_used)]` and `#[allow(clippy::unwrap_used)]` attributes, each to become an `#[expect]` with a reason or to go
+* [x] survey the 35 `#[allow(clippy::expect_used)]` and `#[allow(clippy::unwrap_used)]` attributes, each to become an `#[expect]` with a reason or to go
 * [ ] survey the `#![allow]` in `crates/skeet-store/src/test_utils.rs` and `crates/face-detection/src/lib.rs` against the cases `rust.md` allows
 * [ ] survey the `.unwrap()` and `.expect(` calls outside tests, across 91 files, for each one to become a `thiserror` error, an `unwrap()` under an `#[expect]`, or a `const fn checked`
 * [ ] survey the two `Uuid::from_u128` constants for derivation from a name, or a `uuid!` literal
@@ -157,6 +157,23 @@ Workspace lints. `[workspace.lints.clippy]` denies `unwrap_used` and `expect_use
 * [ ] give `crates/build-support/Cargo.toml` `[lints] workspace = true`
 * [ ] give `crates/test-support/Cargo.toml` `[lints] workspace = true`, allowing `unwrap_used` and `expect_used` once at the root of `src/lib.rs`, since only tests use the crate
 * [ ] add `allow_attributes` and `allow_attributes_without_reason` to `[workspace.lints.clippy]`, only after the `#[allow]` tasks land, since `just clippy` denies warnings
+
+`#[allow]` attributes. All 35 allow `expect_used` or `unwrap_used`, and most cover a whole
+function. Each `expect("...")` that stays becomes an `unwrap()` under an `#[expect]`, on the
+narrowest item, with its message turned into the reason.
+
+* [ ] move the calls that cannot fail, under 20 of the attributes, to an `#[expect]`: the static regexes in `skeet-publish/src/limit.rs` and `shared/src/query_plan.rs`, the static base URLs in `shared/src/skeet_id.rs` and `bluesky/src/image_url.rs`, and the calls in `shared/src/base_url.rs`, `skeet-publish/src/effective_band.rs`, `skeet-store/src/adapters/lance/open.rs`, `skeet-prune/src/classify.rs`, `skeet-prune/src/status.rs`, `skin-detection/src/lib.rs`, `eval/src/metrics.rs`, `eval/src/split.rs`, `build_image_message` in `skeet-refine/src/refining.rs`, `face-detection/src/postprocess.rs`, `face-detection/src/lib.rs` and `skeet-refine/src/bin/sample_costs.rs`
+* [ ] move the rustls `install_default` calls in the `skeet_publish`, `skeet_feed`, `generate_fallback_preview` and `skeet_appraise` binaries under an `#[expect]`, as a once-per-process startup install
+* [ ] build `training_loop_threshold` in `skeet-refine/src/train/gate.rs` as a `const` item, through a new `const fn checked` on `Threshold` in `shared/src/score.rs`
+* [ ] replace the `#[allow]` on `main` in `crates/text-detection/build.rs` with one allowance of both lints at the build script's root
+* [ ] return an error naming the bad row from `micros_to_datetime` in `skeet-store/src/adapters/lance/arrow.rs`, which panics on a timestamp read from the store
+* [ ] return an error from `load_text_detector` in `skeet-prune/src/pipeline/prune_image_stage.rs` when the bundled models fail to load
+* [ ] return an error from `middlewares` in `skeet-appraise/src/project.rs` when the Redis session store fails to start, if cot's `Project` trait allows it
+* [ ] return an error from `create_client` in `skeet-refine/src/refining.rs` when the OpenAI client fails to build
+* [ ] return an error from `targets_filter` and `init` in `shared/src/tracing.rs` for a default filter that fails to parse, since the caller passes it in
+* [ ] return an error naming the missing image from `labelled_scores` in `skeet-refine/src/train/scoring.rs`, which panics when the scores lack one
+* [ ] return an error from `skeet-prune/src/bin/classify_examples.rs` for a path with no file name
+* [ ] delete the `#[allow(clippy::unwrap_used)]` on `flush_and_collect` in `test-support/src/lib.rs`, once the crate allows both lints at its root
 
 #### Wrap-up
 
