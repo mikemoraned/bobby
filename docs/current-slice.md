@@ -52,7 +52,7 @@ Comments:
 
 * [x] count the `//`, `///` and `//!` lines in each crate under `crates/`, and add one task per crate that has any
 * [x] survey the recipe comments in `Justfile` and `just/*.just` for help that spans more than one line, and for comments in recipe bodies or above variables
-* [ ] survey `model-conversion/*.py` and `crates/skeet-appraise/static/*.js` for comments
+* [x] survey `model-conversion/*.py` and `crates/skeet-appraise/static/*.js` for comments
 * [ ] survey the comments in each crate's `Cargo.toml` for any that do not mark a deviation from the workspace
 
 Lints and panics:
@@ -138,6 +138,12 @@ comment.
 * [ ] turn the free-standing comment above `prune` (`just/prune.just`) into its one-line help
 * [ ] absorb or delete the section dividers in `Justfile`, `just/cluster.just` and `just/cluster-deploy.just`
 * [ ] move the file-header notes in `just/cluster.just`, `just/cluster-deploy.just`, `just/container.just`, `just/local.just`, `just/observability.just`, `just/refine.just`, `just/secrets.just` and `just/store.just` to `docs/`, or delete them, with the promotion note in `just/refine.just` going to `docs/versioning.md`
+
+Python and JS. `model-conversion/*.py` holds no comment or docstring. The only JS file,
+`crates/skeet-appraise/static/htmx.min.js`, is a vendored copy of [htmx](https://htmx.org), and
+stays out. The survey found a placeholder that `uv init` left, which no rule covers.
+
+* [ ] delete `model-conversion/main.py`, and the placeholder `description` and the `readme` that names a missing file in `model-conversion/pyproject.toml`
 
 #### Wrap-up
 
