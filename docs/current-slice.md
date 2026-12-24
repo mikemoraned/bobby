@@ -50,7 +50,7 @@ A count at the start of the slice found none of these, so the survey has no task
 
 Comments:
 
-* [ ] count the `//`, `///` and `//!` lines in each crate under `crates/`, and add one task per crate that has any
+* [x] count the `//`, `///` and `//!` lines in each crate under `crates/`, and add one task per crate that has any
 * [ ] survey the recipe comments in `Justfile` and `just/*.just` for help that spans more than one line, and for comments in recipe bodies or above variables
 * [ ] survey `model-conversion/*.py` and `crates/skeet-appraise/static/*.js` for comments
 * [ ] survey the comments in each crate's `Cargo.toml` for any that do not mark a deviation from the workspace
@@ -105,7 +105,30 @@ Baselines and docs:
 
 #### Changes
 
-Written in a second pass, once the survey lands.
+Each survey task adds its changes here, in the group for its rule. A second pass orders the
+groups, once the survey lands.
+
+Comments, one task per crate. Each count covers whole-line comments and comments after code.
+No crate holds a doctest or commented-out code.
+
+* [ ] absorb or delete the comments in `bluesky`: 126 lines in 8 files
+* [ ] absorb or delete the comments in `build-support`: 5 lines in 1 file
+* [ ] absorb or delete the comments in `cloudflare-exporter`: 10 lines in 2 files
+* [ ] absorb or delete the comments in `eval`: 147 lines in 9 files
+* [ ] absorb or delete the comments in `face-detection`: 53 lines in 5 files
+* [ ] absorb or delete the comments in `observability`: 13 lines in 3 files
+* [ ] absorb or delete the comments in `openai-exporter`: 8 lines in 2 files
+* [ ] absorb or delete the comments in `shared`: 275 lines in 19 files
+* [ ] absorb or delete the comments in `skeet-appraise`: 311 lines in 19 files, 153 of them under `tests/`
+* [ ] absorb or delete the comments in `skeet-feed`: 434 lines in 16 files, 73 of them under `tests/`
+* [ ] absorb or delete the comments in `skeet-prune`: 315 lines in 19 files, 5 of them under `tests/`
+* [ ] absorb or delete the comments in `skeet-publish`: 539 lines in 22 files, 95 of them under `tests/`
+* [ ] absorb or delete the comments in `skeet-refine`: 237 lines in 17 files
+* [ ] absorb or delete the comments in `skeet-store`: 337 lines in 39 files
+* [ ] absorb or delete the comments in `skin-detection`: 18 lines in 1 file
+* [ ] absorb or delete the comments in `test-support`: 22 lines in 1 file
+* [ ] absorb or delete the comments in `text-detection`: 21 lines in 3 files
+* [ ] absorb or delete the comments in `web-support`: 53 lines in 2 files
 
 #### Wrap-up
 
