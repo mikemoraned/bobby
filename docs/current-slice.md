@@ -75,13 +75,13 @@ Types and errors:
 
 Structure:
 
-* [ ] survey `crates/shared` for policy or business-logic methods on its types
-* [ ] survey each `lib.rs` against the 300-line cap, with `face-detection` at 299 lines and `shared` at 287
-* [ ] survey the 90 `pub use` lines for re-exports that keep an old path alive
-* [ ] survey the 8 `continue` statements
-* [ ] survey parallel and async work (`buffered`, `buffer_unordered`, `join_all`) for outputs aligned by position rather than keyed by identity
-* [ ] survey for hand-rolled logic, such as statistics, metrics, parsing or time, that a published crate covers
-* [ ] survey for a feature's on/off switch derived from whether its config is present
+* [x] survey `crates/shared` for policy or business-logic methods on its types
+* [x] survey each `lib.rs` against the 300-line cap, with `face-detection` at 299 lines and `shared` at 287
+* [x] survey the 90 `pub use` lines for re-exports that keep an old path alive
+* [x] survey the 8 `continue` statements
+* [x] survey parallel and async work (`buffered`, `buffer_unordered`, `join_all`) for outputs aligned by position rather than keyed by identity
+* [x] survey for hand-rolled logic, such as statistics, metrics, parsing or time, that a published crate covers
+* [x] survey for a feature's on/off switch derived from whether its config is present
 
 Binaries and flags:
 
@@ -109,7 +109,8 @@ Each survey task adds its changes here, in the group for its rule. A second pass
 groups, once the survey lands.
 
 Comments, one task per crate. Each count covers whole-line comments and comments after code.
-No crate holds a doctest or commented-out code.
+No crate holds a doctest or commented-out code. The counts include 136 `///` lines on clap
+arguments and commands, which clap prints as `--help`. Those stay, held to the prose rules.
 
 * [ ] absorb or delete the comments in `bluesky`: 126 lines in 8 files
 * [ ] absorb or delete the comments in `build-support`: 5 lines in 1 file
@@ -236,6 +237,41 @@ Sentinels:
 
 * [ ] decide whether `detected_text` in `ImageRecord` and `StoredImageSummary` (`skeet-store/src/model/image.rs`) becomes an `Option`, so an image the text detector never saw differs from one with no text, since the change reaches the store schema
 * [ ] omit the `bucket` label in `cloudflare-exporter/src/prom.rs` when the operation has no bucket, in place of `""`
+* [ ] return no score from `refine_image_resilient` (`skeet-refine/src/refining.rs`) after exhausted retries, in place of the `0.0` that `FallbackAfterRetries` marks
+
+Policy in `shared`. Its other methods construct, parse, convert or format.
+
+* [ ] delete `DiscoveredAt::is_within_hours` (`shared/src/timestamps.rs`) and `RefineModel::is_positive` (`shared/src/refine_model.rs`), which only their own tests call
+* [ ] decide whether `Band::is_visible_in_feed` (`shared/src/band.rs`) moves out of `shared`, since `skeet-publish` uses it to publish and `skeet-refine` uses it to label training data
+* [ ] decide whether the file loading and saving on `RefineModels`, `BlocklistConfig` and `PruneConfig` moves out of `shared`
+
+`lib.rs` size: nothing to change. No `lib.rs` exceeds 300 lines. The comment tasks shorten
+`face-detection` (299 lines) and `shared` (287).
+
+Re-exports. The other `pub use` lines re-export a crate's own modules, as part of its API.
+
+* [ ] delete the re-exports of `shared` types from `skeet-store/src/lib.rs`, `eval/src/metric_types.rs`, `skeet-refine/src/model.rs` and `face-detection/src/lib.rs`, and import each from `shared` at its call sites
+
+`continue`:
+
+* [ ] restructure the loops that use `continue` in `skeet-prune/src/bin/classify_examples.rs`, `skeet-prune/src/bin/eval.rs`, `observability/src/trace_analysis.rs`, `skeet-refine/src/llm_metrics.rs`, `face-detection/src/postprocess.rs` (two), `skeet-refine/src/bin/live_refine.rs` and `skeet-refine/src/bin/sample_costs.rs`
+
+Fan-out. `skeet-refine/src/batch.rs`, `skeet-refine/src/train/scoring.rs` and
+`skeet-feed/src/preview/tiles.rs` key each output by its input.
+
+* [ ] key the scores from `score_all` in `skeet-refine/src/bin/refine_eval.rs` by image ID, in place of a `Vec` aligned by position
+* [ ] collect every result in `download_candidate_images` (`skeet-prune/src/firehose.rs`), whose loop stops at the first image that fails to download, and report each failure
+* [ ] report a probe task that panics in `bluesky/src/existence.rs`, in place of dropping its `JoinError`
+
+Hand-rolled logic. Retries and backoff use `backon`.
+
+* [ ] decide whether `smartcore` metrics replace the precision, recall and F1 in `eval/src/confusion.rs`, after checking the latest version's API
+* [ ] format durations with `humantime` in place of `fmt_ns` in `observability/src/trace_analysis.rs`
+
+Feature switches:
+
+* [ ] give GitHub OAuth in `skeet-appraise/src/bin/skeet_appraise.rs` a flag of its own, in place of switching it on when the client ID, secret and admin users are all present, and read `--admin-users` as a list
+* [ ] give Plausible analytics in `skeet-feed/src/bin/skeet_feed.rs` a flag of its own, in place of switching it on when `--plausible-script-url` is present
 
 #### Wrap-up
 
