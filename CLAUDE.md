@@ -2,6 +2,48 @@
 
 See [README.md](README.md) for what Bobby is and what version 1.0 does. This file covers how to work on it.
 
+## Notes
+
+The notes under `.claude/shared/memory/` come from
+[claude-dev](https://github.com/mikemoraned/claude-dev), with its rules and skills. Read the
+relevant note before working in its area:
+
+- [`.claude/shared/memory/working-with-claude.md`](.claude/shared/memory/working-with-claude.md) —
+  committing only on explicit instruction, staging only the files the work changed, recording each
+  step as a tree until it is committed, keeping a slice's decomposition to a plan the user can
+  check, keeping formatting out of feature commits, tracing a repeat to its source before
+  memoising it, keeping an optimisation only once a measurement justifies it, committing a spike
+  before removing it, keeping shell plain, and clearing prose that states a rejected design
+- [`.claude/shared/memory/test-expectations.md`](.claude/shared/memory/test-expectations.md) — a
+  test writes its expected values as literals, never through the code's own constants or helpers,
+  and names a literal that stands for something in a test-local `const`
+- [`.claude/shared/memory/docs-style.md`](.claude/shared/memory/docs-style.md) — reference docs
+  are written abstractly and in dry language, a README change cites the sources behind it, another
+  project is linked at its first mention, and a doc records nothing of its own history
+- [`.claude/shared/memory/open-source-dependencies.md`](.claude/shared/memory/open-source-dependencies.md)
+  — prefer community-governed open-source libraries and formats over a vendor's
+- [`.claude/shared/memory/python-conventions.md`](.claude/shared/memory/python-conventions.md) —
+  keep Python minimal, in a uv project dir, and use polars rather than pandas
+
+bobby's own notes are in `.claude/memory/`, indexed by `.claude/memory/MEMORY.md`.
+
+A change to `.claude/shared/` gets a commit of its own, which `/claude-dev-push` sends to
+claude-dev. Guidance for bobby alone goes in `.claude/` outside `shared/`.
+
+## Prose
+
+Any turn that writes or edits prose a human reads starts by invoking both writing skills with the
+Skill tool, before the first draft:
+
+- `softaworks-agent-toolkit-writing-clearly-and-concisely`
+- `technical-writing`
+
+Prose covers the READMEs, `docs/`, slice docs, commit messages, comments, and every string in the
+code that a person reads, such as an error message or a CLI argument's help. Spelling is British.
+
+A Stop hook enforces this. [prose-gate](https://github.com/mikemoraned/prose-gate) is the gate,
+`.claude/settings.json` wires it, and `just prerequisites` installs it, once per machine.
+
 ## Prerequisites
 
 ```
@@ -71,7 +113,9 @@ Never generate shell commands that capture secrets in a variable — always use 
 ## Invariants / Style
 
 - **Models:** download to `models/` dir; document each in `docs/` (origin, purpose, rationale)
-- **Code over comments:** make code self-documenting; add comments only for non-obvious things; substantive docs go in `docs/`
+- **Code over comments:** write no comment by default, as
+  [`.claude/shared/rules/does-it-bring-joy.md`](.claude/shared/rules/does-it-bring-joy.md)
+  describes. Substantive docs go in `docs/`
 - **Stability:** no `-pre` dependency versions; no direct git dependency versions
   - Exception: `jetstream-oxide` (pre-1.0) is allowed as the best available Rust Jetstream client
 - **CLI apps:** all config via named CLI params (e.g. `--long-form VALUE`); no env vars except `RUST_LOG` and secrets (which use `BOBBY_`-prefixed env vars injected via `op run --env-file bobby-local.env` or a per-service staging file like `bobby-feed-staging.env`)
