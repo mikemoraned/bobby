@@ -53,7 +53,7 @@ Comments:
 * [x] count the `//`, `///` and `//!` lines in each crate under `crates/`, and add one task per crate that has any
 * [x] survey the recipe comments in `Justfile` and `just/*.just` for help that spans more than one line, and for comments in recipe bodies or above variables
 * [x] survey `model-conversion/*.py` and `crates/skeet-appraise/static/*.js` for comments
-* [ ] survey the comments in each crate's `Cargo.toml` for any that do not mark a deviation from the workspace
+* [x] survey the comments in each crate's `Cargo.toml` for any that do not mark a deviation from the workspace
 
 Lints and panics:
 
@@ -144,6 +144,12 @@ Python and JS. `model-conversion/*.py` holds no comment or docstring. The only J
 stays out. The survey found a placeholder that `uv init` left, which no rule covers.
 
 * [ ] delete `model-conversion/main.py`, and the placeholder `description` and the `readme` that names a missing file in `model-conversion/pyproject.toml`
+
+`Cargo.toml` comments. Three entries carry one. The pins on `lzma-rust2` and `candle-core` in
+`crates/face-detection/Cargo.toml` keep theirs, which states what would break.
+
+* [ ] cut the comment on `deadpool-redis` in the workspace `Cargo.toml` to what would break without its TLS features, dropping the `HACK:` label and the commentary
+* [ ] replace the pointer comment on `deadpool-redis` in `crates/skeet-appraise/Cargo.toml` with what would break, or delete it, now that `src/available_feeds.rs` imports the crate
 
 #### Wrap-up
 
