@@ -39,6 +39,7 @@ prerequisites: convert-models
     brew install protobuf openssl cargo-nextest gettext
     cargo install --locked cargo-mutants
     cargo install --git https://github.com/mikemoraned/doclinks
+    cargo install --git https://github.com/mikemoraned/prose-gate
 
 build:
     cargo build --quiet
