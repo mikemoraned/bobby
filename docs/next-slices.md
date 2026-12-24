@@ -349,12 +349,3 @@ Out of scope:
 #### Maintenance
 
 * [ ] document how and when to refresh fixtures and the expected-metrics baseline — only when fixtures no longer represent production (e.g. firehose schema change, store schema change), not on every behaviour change
-
-## Slice: follow the shared rules
-
-### Target
-
-bobby's code follows every rule that [claude-dev](https://github.com/mikemoraned/claude-dev)
-shares in `.claude/shared/rules/`, and its tests and `cargo clippy` pass. A survey of the code
-against each rule comes first, and lists the changes it finds as tasks. The changes follow only
-once the survey lands.
