@@ -79,9 +79,10 @@ Read whichever are relevant before starting work:
 
 Slice tracking:
 
-- `@docs/current-slice.md` — currently active slice and remaining tasks
-- `@docs/next-slices.md` — upcoming slices
-- `@docs/completed-slices.md` — summary of completed slices
+- `@docs/current-slice.md` — currently active slice, its milestone, and remaining tasks
+- `@docs/next-slices.md` — upcoming slices, grouped by milestone
+- `@docs/completed-slices-v1.md`, `@docs/completed-slices-v2.md` — summaries of each milestone's
+  completed slices
 
 Architecture:
 

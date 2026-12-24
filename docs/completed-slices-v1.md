@@ -1,4 +1,4 @@
-# Completed Slices (V1)
+# Completed Slices: V1
 
 ## Slice: A random local feed
 

@@ -1,88 +1,12 @@
 # Next Slices
 
-## Slice: `skeet-store` engine & storage scaling
+# Milestone: V2
 
-These were identified in the "1.0 refactor, review and code minimisation, focussed on skeet-store" slice but deliberately deferred as too large for that slice. Each is gated 
-on data scale, needs a dependency upgrade, or is strategic. Captured here so the analysis survives the slices summarisation.
+## Target
 
-Analysis assumed these pins: `lancedb 0.27.2` / `lance 4.0.0` / `arrow 57`. None of the no-upgrade items below need the lance 0.30 bump.
-
-### Engine pushdown (no upgrade; gated on scale)
-
-Several read paths materialise whole tables into Rust and compute there — fine at
-current volume, revisit when the images table is big enough to hurt.
-
-* [ ] **Paging pushdown.** `list_summaries_page` pushes the `discovered_at < cursor`
-  filter down but then collects *every* matching row, sorts in memory, and truncates
-  to `limit` — O(rows-before-cursor), not O(limit). The high-level `lancedb 0.27.2`
-  `Query` builder has `limit`/`offset` but **no `order_by`**, so the in-memory sort is
-  a workaround for a missing method. Fix via the `lance 4.0.0` `Scanner` (`as_native()`,
-  already used elsewhere): `order_by(discovered_at desc)` + `limit(n+1)`, letting the
-  `discovered_at` scalar index do the work.
-* [ ] **Aggregation/distinct pushdown.** `count_scored_images`,
-  `count_scores_by_model_version`, `unique_skeet_ids`, and the in-memory sort in
-  `list_all_image_ids_by_most_recent` scan + compute in Rust. Push down via the lance
-  `Scanner` `count_star`/`count`/`aggregate` (or DataFusion SQL). Leave the
-  version-gated `cached_scores` full-scan as-is — it's cached and the known-versions
-  filter is awkward as pushdown.
-
-### DataFusion-direct (the pragmatic path; subsumes the above)
-
-* [ ] `lancedb`/`lance` *are* DataFusion apps; `lance` exposes `LanceTableProvider` + a
-  SQL entry point. "Use DataFusion directly" is **not** a migration — register a
-  table's `Dataset` as a `LanceTableProvider` in a `SessionContext` and run
-  `SELECT … ORDER BY … LIMIT n` / `GROUP BY` for the complex reads, per-method,
-  incrementally, data staying in Lance. The typed-`only_if_expr` work from the store
-  pass is the groundwork (one query-construction seam in `adapters/lance/query.rs`).
-  Low cost, additive, no architectural commitment; resolves the pushdown items as a
-  side effect.
-
-### LanceDB 0.30 upgrade (a project, not an afternoon)
-
-* [ ] `lancedb 0.30.0` pins `lance =7.0.0` + `arrow 58` + `datafusion 53` → a
-  **workspace-wide `arrow 57→58` bump and `lance 4→7` (three majors)**. Budget for it;
-  do it *after* the no-upgrade pushdown work. What it buys: `order_by` on the high-level
-  `Query` builder (paging without dropping to `Scanner`), DataFusion `Expr` predicates
-  for `merge_insert`/deletes, **Lance Namespace** (catalog), and unenforced primary keys.
-
-### Blob v2 for the 2 MB PNGs (storage/compaction; needs `images_v7`)
-
-* [ ] Images are inline `LargeBinary` today; columnar projection already keeps pixels
-  out of summary scans, so this is a **compaction/storage-layout** win (could relieve
-  the hand-tuned `target_rows_per_fragment=500` memory hack in maintenance), **not** a
-  read-latency one. Lance 4.0.0 blob v2 is a `Struct<data: LargeBinary?, uri: Utf8?>`
-  column (inline `data` *or* external `uri`) with dedicated `optimize` blob handling —
-  but it's **lance-dataset-level** (lancedb's high-level `Table` doesn't surface it even
-  in 0.30) and needs an `images_v7` schema bump. Worth it only if the compaction memory
-  tuning becomes fragile.
-
-### Lance Namespace as the prod/staging home (with/after 0.30)
-
-* [ ] The prod/staging split is currently table-name conventions (`docs/versioning.md`).
-  Lance Namespace (SDK 1.0, exposed on the connection in lancedb 0.29/0.30, versioned
-  like the Iceberg REST Catalog spec) is a structural home for it — adopt alongside the
-  0.30 upgrade if the naming convention starts to chafe.
-
-### Read/write capability split (type-level safety; consciously deferred)
-
-* [ ] The store-pass carve was by-thing (Images/Scores/…); the review's other option
-  was a **read/write capability split** — a read-only interface (`trait ImageReader`/
-  `ScoreReader`, or a `ReadStore`) that reader-side consumers depend on so they *cannot*
-  call `add`/`upsert`/`delete`. This makes the prod/staging "readers are covariant; never
-  run a staging *writer* against the shared store" rule — today a runtime
-  `--allow-shared-store-write` flag — a **compile-time** fact. The concrete `SkeetStore`
-  implements both halves; writers take the full type. Layers over the existing ports.
-
-### Strong-consistency read tuning (small)
-
-* [ ] Every read uses `read_consistency_interval(Duration::ZERO)` (re-checks the manifest
-  each op; every Strong read pays a growing R2 LIST, bounded by hourly manifest pruning).
-  A deliberate correctness choice — but read-mostly paths (feed serving) might tolerate a
-  few seconds of staleness for fewer R2 LISTs. Consider surfacing the interval through
-  `StoreArgs` per-CLI.
-
-> Iceberg was considered and rejected as a storage backend — that durable decision
-> now lives in `docs/architecture.md` (Constraints / Technology Choices), not here.
+The feed finds more of the landmark selfies the firehose carries, and ranks them better. The
+pruner keeps up with more of the firehose, prune and refine judge each image more accurately,
+and neither the appraisal labels nor skin detection skews what the feed shows.
 
 ## Slice: correct appraisal selection bias (rebalance sampling + low-band backfill)
 
@@ -144,70 +68,6 @@ We also may want to consider running this on laptop and in cluster, to assess im
 We don't let an image through if it fails any the rejection reasons. We could perhaps save time by finding which of the checks has highest specificity (catches most items) and running that first, and running rest when these fail.
 
 We can effectively have a fast path (lazy evaluate, stop early) and a slow path (evaluate all). We may want to keep both available so we can retest later.
-
-## Slice: passkey + fingerprint-allowlist auth for `skeet-appraise`
-
-Replace GitHub OAuth on public `bobby-appraisals.houseofmoran.io` with passkey (WebAuthn) auth where **identity is an allowlisted credential fingerprint in config** — no IdP, no sessions, no redis. The server stores only public-key fingerprints (a few config lines, the analogue of `BOBBY_ADMIN_USERS`); the private key lives in the device's secure hardware, OS-synced across my devices, so there's no client-side key custody. Login is a challenge-response the OS prompt handles (Face/Touch ID). The core is a `--auth-mode`-selected verify-against-an-allowlist check, with `passkey` as one provider arm alongside `github` and `local-admin`.
-
-Run passkey alongside GitHub OAuth, verify, cut over, then rip the OAuth/session/redis stack out. Worktrees keep `--auth-mode local-admin` (reachable over the tailnet) throughout and never touch passkeys.
-
-### Target
-
-* Public prod is **default-deny**: no page, route, API, or image byte reachable without a valid passkey session — protects *access*, not just adding appraisals.
-* Identity = a copy-pasteable fingerprint I add to an allowlist in config. Add a device = paste a line; revoke = delete a line + redeploy.
-* Enrollment is scriptable: a short pairing code shown on the device also lands in the server logs on the same line as the credential, so `tail fly logs → grep code → extract credential → append` is a one-command `just enroll-device <code> <label>`.
-* End with **no GitHub OAuth app, no `/auth/*` routes, no session middleware, no redis**.
-
-### Decisions / constraints
-
-* **Default-deny at the root router.** One middleware wraps everything; the public surface is an explicit small allowlist (login page + the two ceremony endpoints + health). Everything else — assets and image bytes included — needs a valid signed cookie. Allowlisting the public routes (not annotating protected ones) means a new route can't ship unguarded.
-* **Close the image side-channel.** Serve images through the authed app (or short-lived presigned URLs), never as public R2 links. SSE-C already closes this; assert it with a test (unauthenticated image fetch → `401`).
-* **Allowlist the full fingerprint, never a prefix** (a truncated one is grindable). The fingerprint *identifies*; the full key in the assertion is what the signature is *verified* against. Both must pass: `hash(key) ∈ allowlist` **and** signature valid — the signature check is load-bearing since the public key is public.
-* **Enroll-then-bless.** A passkey's public key is minted *during* registration, so the ceremony runs first (harmless — it grants nothing), the server logs the fingerprint, and I paste it into the allowlist to bless it. An unblessed credential is inert, so the ceremony route needs no privileged gating.
-* **Pairing code is a correlation handle, not a credential** — it only lets me pick the right log line while holding the device; no private key, no deploy access, so it's safe to keep human-short.
-* **WebAuthn specifics:** `rp_id` is host-bound (a prod passkey won't work on a `.ts.net` host — fine, worktrees use `local-admin`); HTTPS required (fly TLS in prod, localhost in the spike); use [`webauthn-rs`](https://crates.io/crates/webauthn-rs) for the crypto — the only logic I own is the allowlist check; recovery = enroll two devices + deploy access as the re-bless path (no lockout cliff).
-
-### Tasks
-
-Spike first, then groups A–E. Run alongside GitHub OAuth, verify, cut over, clean up. Local dev keeps `--local-admin`.
-
-#### Spike (do this first): prove the `webauthn-rs` ceremony + allowlist-verify path on `localhost`
-
-* [ ] Minimal axum harness with register + authenticate ceremony endpoints and an in-memory fingerprint allowlist.
-* [ ] Verify, in order: registration yields a public key (print its fingerprint); an *unblessed* credential fails auth (`403`); after adding the fingerprint, auth succeeds and sets a signed cookie; a second device enrolls independently.
-* [ ] **Decide credential-id vs public-key-fingerprint** as the allowlist string (credential-id = zero extra hashing; public-key fingerprint = reusable later for signed-appraisal provenance) — group A depends on it. Then tear the harness down.
-
-#### A. Credential identity + allowlist
-
-* [ ] **`Appraiser::Passkey { fingerprint }`** in `shared/src/appraiser.rs`: `provider:identifier` parse/display (`passkey:SHA256:…`), validated constructor, round-trip + unknown-provider tests. Mirrors `GitHub`/`LocalAdmin`.
-* [ ] **Allowlist config**: `(fingerprint, label)` lines, 1Password-backed (same shape as `BOBBY_ADMIN_USERS`); required in `passkey` mode (startup fails if empty).
-* [ ] **`--auth-mode passkey`** alongside `tailscale`/`github`/`local-admin`; only this mode runs the ceremony + cookie path.
-
-#### B. Default-deny middleware + ceremony endpoints
-
-* [ ] **Root-router auth layer**: validates the signed cookie; only the public allowlist is reachable unauthenticated. Test a dummy route is denied by default.
-* [ ] **Ceremony routes** via `webauthn-rs`; on success, verify signature against the presented key **and** `hash(key) ∈ allowlist`, then set a stateless signed cookie (no redis).
-* [ ] **Minimal, content-free login page** (single "Sign in" button); rate-limit the ceremony endpoints.
-* [ ] **Test**: valid passkey → `Appraiser::Passkey` + appraisal round-trips; unblessed/absent → denied; other modes unaffected.
-
-#### C. Pairing-code enrollment + scripting
-
-* [ ] Client shows a pairing code (~6–8 base32 chars) and sends it with the registration finish.
-* [ ] **One structured log line** correlating both: `enroll pairing_id=K7QF2M credential=passkey:SHA256:… ua="…"` (same line — don't split). Log only public fingerprints, never the challenge/assertion. Expire codes after a few minutes.
-* [ ] **`just enroll-device <code> <label>`**: grep logs for the code, extract `credential=`, **stage** the line for me to commit + redeploy (never auto-write from a log scrape — logs are an injection surface; the deploy is the gate).
-
-#### D. Close image / asset access
-
-* [ ] Route image serving through auth (or short-lived presigned URLs) — no public R2 links.
-* [ ] Test an unauthenticated image/asset fetch `401`s.
-
-#### E. Parallel run, cut over, cleanup
-
-* [ ] **Parallel run**: passkey mode alongside the OAuth site; enroll laptop + phone via the pairing flow; confirm appraisals set/clear and homepage + admin paging work.
-* [ ] **Cut over** to passkey (on whichever host carries prod — fly with TLS).
-* [ ] **Rip out the dead stack**: delete `auth.rs`, `auth_config.rs` (`OAuthConfig`), the `/auth/{login,callback,logout}` routes, the session middleware + `deadpool-redis` dep, the `BOBBY_GITHUB_*` / `BOBBY_SESSION_SECRET` / sessions-redis config + 1Password items. Drop the `github` arm (leaving `passkey` + `local-admin`). Remove the GitHub OAuth app.
-* [ ] **Verify**: `just clippy`, `just test-no-docker`; builds without oauth/session/redis deps (`cargo machete` confirms); relocated integration tests pass.
-* [ ] Update docs (`docs/architecture.md`, auth notes) for passkey + fingerprint-allowlist identity.
 
 ## Slice: improving prune and refine quality
 
@@ -292,6 +152,156 @@ The current skin-detection method in `lib.rs` (Kovac/Peer/Solina 2003 RGB rules 
 #### Guardrails
 - [ ] Keep the per-Fitzpatrick-bucket eval as a checked-in test or bench so future changes can't silently regress fairness
 - [ ] Update the doc-comment on `detect_skin` to honestly describe what the method does and its known limitations
+
+# Unassigned
+
+## Slice: `skeet-store` engine & storage scaling
+
+These were identified in the "1.0 refactor, review and code minimisation, focussed on skeet-store" slice but deliberately deferred as too large for that slice. Each is gated 
+on data scale, needs a dependency upgrade, or is strategic. Captured here so the analysis survives the slices summarisation.
+
+Analysis assumed these pins: `lancedb 0.27.2` / `lance 4.0.0` / `arrow 57`. None of the no-upgrade items below need the lance 0.30 bump.
+
+### Engine pushdown (no upgrade; gated on scale)
+
+Several read paths materialise whole tables into Rust and compute there — fine at
+current volume, revisit when the images table is big enough to hurt.
+
+* [ ] **Paging pushdown.** `list_summaries_page` pushes the `discovered_at < cursor`
+  filter down but then collects *every* matching row, sorts in memory, and truncates
+  to `limit` — O(rows-before-cursor), not O(limit). The high-level `lancedb 0.27.2`
+  `Query` builder has `limit`/`offset` but **no `order_by`**, so the in-memory sort is
+  a workaround for a missing method. Fix via the `lance 4.0.0` `Scanner` (`as_native()`,
+  already used elsewhere): `order_by(discovered_at desc)` + `limit(n+1)`, letting the
+  `discovered_at` scalar index do the work.
+* [ ] **Aggregation/distinct pushdown.** `count_scored_images`,
+  `count_scores_by_model_version`, `unique_skeet_ids`, and the in-memory sort in
+  `list_all_image_ids_by_most_recent` scan + compute in Rust. Push down via the lance
+  `Scanner` `count_star`/`count`/`aggregate` (or DataFusion SQL). Leave the
+  version-gated `cached_scores` full-scan as-is — it's cached and the known-versions
+  filter is awkward as pushdown.
+
+### DataFusion-direct (the pragmatic path; subsumes the above)
+
+* [ ] `lancedb`/`lance` *are* DataFusion apps; `lance` exposes `LanceTableProvider` + a
+  SQL entry point. "Use DataFusion directly" is **not** a migration — register a
+  table's `Dataset` as a `LanceTableProvider` in a `SessionContext` and run
+  `SELECT … ORDER BY … LIMIT n` / `GROUP BY` for the complex reads, per-method,
+  incrementally, data staying in Lance. The typed-`only_if_expr` work from the store
+  pass is the groundwork (one query-construction seam in `adapters/lance/query.rs`).
+  Low cost, additive, no architectural commitment; resolves the pushdown items as a
+  side effect.
+
+### LanceDB 0.30 upgrade (a project, not an afternoon)
+
+* [ ] `lancedb 0.30.0` pins `lance =7.0.0` + `arrow 58` + `datafusion 53` → a
+  **workspace-wide `arrow 57→58` bump and `lance 4→7` (three majors)**. Budget for it;
+  do it *after* the no-upgrade pushdown work. What it buys: `order_by` on the high-level
+  `Query` builder (paging without dropping to `Scanner`), DataFusion `Expr` predicates
+  for `merge_insert`/deletes, **Lance Namespace** (catalog), and unenforced primary keys.
+
+### Blob v2 for the 2 MB PNGs (storage/compaction; needs `images_v7`)
+
+* [ ] Images are inline `LargeBinary` today; columnar projection already keeps pixels
+  out of summary scans, so this is a **compaction/storage-layout** win (could relieve
+  the hand-tuned `target_rows_per_fragment=500` memory hack in maintenance), **not** a
+  read-latency one. Lance 4.0.0 blob v2 is a `Struct<data: LargeBinary?, uri: Utf8?>`
+  column (inline `data` *or* external `uri`) with dedicated `optimize` blob handling —
+  but it's **lance-dataset-level** (lancedb's high-level `Table` doesn't surface it even
+  in 0.30) and needs an `images_v7` schema bump. Worth it only if the compaction memory
+  tuning becomes fragile.
+
+### Lance Namespace as the prod/staging home (with/after 0.30)
+
+* [ ] The prod/staging split is currently table-name conventions (`docs/versioning.md`).
+  Lance Namespace (SDK 1.0, exposed on the connection in lancedb 0.29/0.30, versioned
+  like the Iceberg REST Catalog spec) is a structural home for it — adopt alongside the
+  0.30 upgrade if the naming convention starts to chafe.
+
+### Read/write capability split (type-level safety; consciously deferred)
+
+* [ ] The store-pass carve was by-thing (Images/Scores/…); the review's other option
+  was a **read/write capability split** — a read-only interface (`trait ImageReader`/
+  `ScoreReader`, or a `ReadStore`) that reader-side consumers depend on so they *cannot*
+  call `add`/`upsert`/`delete`. This makes the prod/staging "readers are covariant; never
+  run a staging *writer* against the shared store" rule — today a runtime
+  `--allow-shared-store-write` flag — a **compile-time** fact. The concrete `SkeetStore`
+  implements both halves; writers take the full type. Layers over the existing ports.
+
+### Strong-consistency read tuning (small)
+
+* [ ] Every read uses `read_consistency_interval(Duration::ZERO)` (re-checks the manifest
+  each op; every Strong read pays a growing R2 LIST, bounded by hourly manifest pruning).
+  A deliberate correctness choice — but read-mostly paths (feed serving) might tolerate a
+  few seconds of staleness for fewer R2 LISTs. Consider surfacing the interval through
+  `StoreArgs` per-CLI.
+
+> Iceberg was considered and rejected as a storage backend — that durable decision
+> now lives in `docs/architecture.md` (Constraints / Technology Choices), not here.
+
+## Slice: passkey + fingerprint-allowlist auth for `skeet-appraise`
+
+Replace GitHub OAuth on public `bobby-appraisals.houseofmoran.io` with passkey (WebAuthn) auth where **identity is an allowlisted credential fingerprint in config** — no IdP, no sessions, no redis. The server stores only public-key fingerprints (a few config lines, the analogue of `BOBBY_ADMIN_USERS`); the private key lives in the device's secure hardware, OS-synced across my devices, so there's no client-side key custody. Login is a challenge-response the OS prompt handles (Face/Touch ID). The core is a `--auth-mode`-selected verify-against-an-allowlist check, with `passkey` as one provider arm alongside `github` and `local-admin`.
+
+Run passkey alongside GitHub OAuth, verify, cut over, then rip the OAuth/session/redis stack out. Worktrees keep `--auth-mode local-admin` (reachable over the tailnet) throughout and never touch passkeys.
+
+### Target
+
+* Public prod is **default-deny**: no page, route, API, or image byte reachable without a valid passkey session — protects *access*, not just adding appraisals.
+* Identity = a copy-pasteable fingerprint I add to an allowlist in config. Add a device = paste a line; revoke = delete a line + redeploy.
+* Enrollment is scriptable: a short pairing code shown on the device also lands in the server logs on the same line as the credential, so `tail fly logs → grep code → extract credential → append` is a one-command `just enroll-device <code> <label>`.
+* End with **no GitHub OAuth app, no `/auth/*` routes, no session middleware, no redis**.
+
+### Decisions / constraints
+
+* **Default-deny at the root router.** One middleware wraps everything; the public surface is an explicit small allowlist (login page + the two ceremony endpoints + health). Everything else — assets and image bytes included — needs a valid signed cookie. Allowlisting the public routes (not annotating protected ones) means a new route can't ship unguarded.
+* **Close the image side-channel.** Serve images through the authed app (or short-lived presigned URLs), never as public R2 links. SSE-C already closes this; assert it with a test (unauthenticated image fetch → `401`).
+* **Allowlist the full fingerprint, never a prefix** (a truncated one is grindable). The fingerprint *identifies*; the full key in the assertion is what the signature is *verified* against. Both must pass: `hash(key) ∈ allowlist` **and** signature valid — the signature check is load-bearing since the public key is public.
+* **Enroll-then-bless.** A passkey's public key is minted *during* registration, so the ceremony runs first (harmless — it grants nothing), the server logs the fingerprint, and I paste it into the allowlist to bless it. An unblessed credential is inert, so the ceremony route needs no privileged gating.
+* **Pairing code is a correlation handle, not a credential** — it only lets me pick the right log line while holding the device; no private key, no deploy access, so it's safe to keep human-short.
+* **WebAuthn specifics:** `rp_id` is host-bound (a prod passkey won't work on a `.ts.net` host — fine, worktrees use `local-admin`); HTTPS required (fly TLS in prod, localhost in the spike); use [`webauthn-rs`](https://crates.io/crates/webauthn-rs) for the crypto — the only logic I own is the allowlist check; recovery = enroll two devices + deploy access as the re-bless path (no lockout cliff).
+
+### Tasks
+
+Spike first, then groups A–E. Run alongside GitHub OAuth, verify, cut over, clean up. Local dev keeps `--local-admin`.
+
+#### Spike (do this first): prove the `webauthn-rs` ceremony + allowlist-verify path on `localhost`
+
+* [ ] Minimal axum harness with register + authenticate ceremony endpoints and an in-memory fingerprint allowlist.
+* [ ] Verify, in order: registration yields a public key (print its fingerprint); an *unblessed* credential fails auth (`403`); after adding the fingerprint, auth succeeds and sets a signed cookie; a second device enrolls independently.
+* [ ] **Decide credential-id vs public-key-fingerprint** as the allowlist string (credential-id = zero extra hashing; public-key fingerprint = reusable later for signed-appraisal provenance) — group A depends on it. Then tear the harness down.
+
+#### A. Credential identity + allowlist
+
+* [ ] **`Appraiser::Passkey { fingerprint }`** in `shared/src/appraiser.rs`: `provider:identifier` parse/display (`passkey:SHA256:…`), validated constructor, round-trip + unknown-provider tests. Mirrors `GitHub`/`LocalAdmin`.
+* [ ] **Allowlist config**: `(fingerprint, label)` lines, 1Password-backed (same shape as `BOBBY_ADMIN_USERS`); required in `passkey` mode (startup fails if empty).
+* [ ] **`--auth-mode passkey`** alongside `tailscale`/`github`/`local-admin`; only this mode runs the ceremony + cookie path.
+
+#### B. Default-deny middleware + ceremony endpoints
+
+* [ ] **Root-router auth layer**: validates the signed cookie; only the public allowlist is reachable unauthenticated. Test a dummy route is denied by default.
+* [ ] **Ceremony routes** via `webauthn-rs`; on success, verify signature against the presented key **and** `hash(key) ∈ allowlist`, then set a stateless signed cookie (no redis).
+* [ ] **Minimal, content-free login page** (single "Sign in" button); rate-limit the ceremony endpoints.
+* [ ] **Test**: valid passkey → `Appraiser::Passkey` + appraisal round-trips; unblessed/absent → denied; other modes unaffected.
+
+#### C. Pairing-code enrollment + scripting
+
+* [ ] Client shows a pairing code (~6–8 base32 chars) and sends it with the registration finish.
+* [ ] **One structured log line** correlating both: `enroll pairing_id=K7QF2M credential=passkey:SHA256:… ua="…"` (same line — don't split). Log only public fingerprints, never the challenge/assertion. Expire codes after a few minutes.
+* [ ] **`just enroll-device <code> <label>`**: grep logs for the code, extract `credential=`, **stage** the line for me to commit + redeploy (never auto-write from a log scrape — logs are an injection surface; the deploy is the gate).
+
+#### D. Close image / asset access
+
+* [ ] Route image serving through auth (or short-lived presigned URLs) — no public R2 links.
+* [ ] Test an unauthenticated image/asset fetch `401`s.
+
+#### E. Parallel run, cut over, cleanup
+
+* [ ] **Parallel run**: passkey mode alongside the OAuth site; enroll laptop + phone via the pairing flow; confirm appraisals set/clear and homepage + admin paging work.
+* [ ] **Cut over** to passkey (on whichever host carries prod — fly with TLS).
+* [ ] **Rip out the dead stack**: delete `auth.rs`, `auth_config.rs` (`OAuthConfig`), the `/auth/{login,callback,logout}` routes, the session middleware + `deadpool-redis` dep, the `BOBBY_GITHUB_*` / `BOBBY_SESSION_SECRET` / sessions-redis config + 1Password items. Drop the `github` arm (leaving `passkey` + `local-admin`). Remove the GitHub OAuth app.
+* [ ] **Verify**: `just clippy`, `just test-no-docker`; builds without oauth/session/redis deps (`cargo machete` confirms); relocated integration tests pass.
+* [ ] Update docs (`docs/architecture.md`, auth notes) for passkey + fingerprint-allowlist identity.
 
 ## Slice: replay-based regression testing
 
