@@ -95,7 +95,7 @@ Toolchain and dependencies:
 
 Tests:
 
-* [ ] survey tests for `_docker` names on every testcontainers test, for proptest where an invariant fits, and for integration tests that bypass a public HTTP endpoint
+* [x] survey tests for `_docker` names on every testcontainers test, for proptest where an invariant fits, and for integration tests that bypass a public HTTP endpoint
 
 Baselines and docs:
 
@@ -298,6 +298,14 @@ Shared dependencies:
 * [ ] declare `async-trait` in `skeet-store`, and `futures` in `skeet-store` and `skeet-refine`, through the workspace entries that the other crates use
 * [ ] move `prometheus-reqwest-remote-write`, which `cloudflare-exporter` and `openai-exporter` both declare, to `[workspace.dependencies]`
 * [ ] move `skeet-store`, which five crates declare by path, to `[workspace.dependencies]`
+
+Tests. Every test that starts a container carries `_docker` in its name, and the integration
+tests in `skeet-appraise` and `skeet-feed` drive and check the app through HTTP. They seed the
+store or Redis directly only with data that no endpoint writes. `Order`, `Zone` and `Rejection`
+already round-trip every variant in a test.
+
+* [ ] add a proptest that each value round-trips through `Display` and `FromStr`, for `AccountTag` and `BucketName` (`cloudflare-exporter`), `BlueskyCid` (`shared`), `ImageUrl` (`bluesky`), `Limit` (`skeet-publish`), `ModelProvider` (`shared`), and `Purpose`, `RunId`, `SnapshotId` and `Usd` (`eval`)
+* [ ] round-trip every `RejectionCategory` variant through `Display` and `FromStr` in a test in `shared/src/rejection.rs`
 
 #### Wrap-up
 
