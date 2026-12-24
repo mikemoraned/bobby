@@ -8,3 +8,108 @@ bobby's code follows every rule that [claude-dev](https://github.com/mikemoraned
 shares in `.claude/shared/rules/`, and its tests and `cargo clippy` pass. A survey of the code
 against each rule comes first, and lists the changes it finds as tasks. The changes follow only
 once the survey lands.
+
+### Decisions
+
+Decisions taken before starting, as each changes what gets built. The user confirmed them on
+2026-12-24.
+
+- **The survey covers `rust.md`'s baselines as well as its bullets.** `rust.md` extends the
+  [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/checklist.html) and the
+  [Microsoft Pragmatic Rust Guidelines](https://microsoft.github.io/rust-guidelines/), so following
+  it means following them too. The alternative was to check only the bullets and the `C-*` codes
+  they cite. That survey is smaller, but it leaves the baselines unchecked.
+- **The comment rule becomes one task per crate.** At the start of the slice, the crates hold 624
+  `//` lines, 2,062 `///` lines and 205 `//!` lines. Of these, 2,563 are under `src/` and 319 are
+  under `tests/`. A task per crate gives a commit small enough to review. A task per file gives
+  more than 90 tasks. A task per comment kind cuts across every crate at once.
+- **The survey covers the Justfiles, the Python and JS, and the slice docs, as well as the
+  crates.** `does-it-bring-joy.md` governs `Justfile`, `just/*.just`, `model-conversion/*.py` and
+  `crates/skeet-appraise/static/*.js`. `slices.md` governs the slice docs.
+- **A survey task is ticked once it lists its changes.** Each change becomes a task under
+  `#### Changes`, in the group for its rule. A rule with nothing to change gets a one-line note
+  in place of a group.
+- **Generated code stays out.** The `include!` in `crates/face-detection/src/lib.rs` pulls in a
+  generated binding. That binding keeps its `#![allow]`, as `rust.md` describes.
+
+#### Already holds
+
+A count at the start of the slice found none of these, so the survey has no task for them:
+`#[allow(dead_code)]`, `macro_rules!`, `src/main.rs` or a binary in a `src/bin/` subdirectory, a
+`&mut Vec<_>` parameter, or a constructor that takes `mut` arguments.
+
+#### Open questions
+
+- **What `#### Changes` holds** waits on the survey. Its groups, and their order, come from what
+  the survey finds. A second pass of this decomposition writes them, and the changes start only
+  once that pass is committed.
+
+### Tasks
+
+#### Survey
+
+Comments:
+
+* [ ] count the `//`, `///` and `//!` lines in each crate under `crates/`, and add one task per crate that has any
+* [ ] survey the recipe comments in `Justfile` and `just/*.just` for help that spans more than one line, and for comments in recipe bodies or above variables
+* [ ] survey `model-conversion/*.py` and `crates/skeet-appraise/static/*.js` for comments
+* [ ] survey the comments in each crate's `Cargo.toml` for any that do not mark a deviation from the workspace
+
+Lints and panics:
+
+* [ ] survey `[workspace.lints]` in `Cargo.toml` for the missing `allow_attributes` and `allow_attributes_without_reason`, and each crate's `Cargo.toml` for `[lints] workspace = true`
+* [ ] survey the 35 `#[allow(clippy::expect_used)]` and `#[allow(clippy::unwrap_used)]` attributes, each to become an `#[expect]` with a reason or to go
+* [ ] survey the `#![allow]` in `crates/skeet-store/src/test_utils.rs` and `crates/face-detection/src/lib.rs` against the cases `rust.md` allows
+* [ ] survey the `.unwrap()` and `.expect(` calls outside tests, across 91 files, for each one to become a `thiserror` error, an `unwrap()` under an `#[expect]`, or a `const fn checked`
+* [ ] survey the two `Uuid::from_u128` constants for derivation from a name, or a `uuid!` literal
+
+Types and errors:
+
+* [ ] survey public structs and function parameters for a bare `String`, `f32` or `f64` that wants a newtype, and each newtype parsed from a string for `FromStr` and `new`
+* [ ] survey function parameters for a bare `bool` or `Option` whose meaning is opaque at the call site
+* [ ] survey public types for `Debug`, and for the common traits that apply but are not derived
+* [ ] survey functions that return `bool` for success, and return enums that hold a failure variant
+* [ ] survey library crates for errors that are not `thiserror` enums
+* [ ] survey for sentinel values (`0`, `-1`, `""`) that stand for absence where an `Option` fits
+* [ ] survey the 16 `filter_map` and 25 `unwrap_or_default` calls for a failure dropped or replaced with a default
+
+Structure:
+
+* [ ] survey `crates/shared` for policy or business-logic methods on its types
+* [ ] survey each `lib.rs` against the 300-line cap, with `face-detection` at 299 lines and `shared` at 287
+* [ ] survey the 90 `pub use` lines for re-exports that keep an old path alive
+* [ ] survey the 8 `continue` statements
+* [ ] survey parallel and async work (`buffered`, `buffer_unordered`, `join_all`) for outputs aligned by position rather than keyed by identity
+* [ ] survey for hand-rolled logic, such as statistics, metrics, parsing or time, that a published crate covers
+* [ ] survey for a feature's on/off switch derived from whether its config is present
+
+Binaries and flags:
+
+* [ ] survey duration flags and config values for a count of seconds or minutes, in `skeet-prune/src/bin/pruner.rs`, `skeet-publish/src/bin/skeet_publish.rs`, `skeet-refine/src/bin/live_refine.rs`, the two `prom.rs` files, `observability/src/tempo.rs` and `skeet-feed/src/handlers.rs`
+* [ ] survey binaries, the library code they call, and tests for messages that name a recipe or other caller, starting from the two string literals that contain `just <recipe>`
+
+Toolchain and dependencies:
+
+* [ ] survey `rust-toolchain.toml` (`1.94`) against the latest stable Rust, and the workspace edition against the latest edition
+* [ ] survey crate dependencies that two or more crates share but `[workspace.dependencies]` does not hold
+
+Tests:
+
+* [ ] survey tests for `_docker` names on every testcontainers test, for proptest where an invariant fits, and for integration tests that bypass a public HTTP endpoint
+
+Baselines and docs:
+
+* [ ] survey each crate against the [Rust API Guidelines checklist](https://rust-lang.github.io/api-guidelines/checklist.html), leaving out what the tasks above already cover
+* [ ] survey each crate against the [Microsoft Pragmatic Rust Guidelines](https://microsoft.github.io/rust-guidelines/), leaving out what the tasks above already cover
+* [ ] survey `docs/next-slices.md` and `docs/completed-slices-*.md` against `slices.md`
+
+#### Changes
+
+Written in a second pass, once the survey lands.
+
+#### Wrap-up
+
+* [ ] run `just clippy`
+* [ ] run `just test-no-docker`
+* [ ] run `just test-doc-links`
+* [ ] run `just mutants-on-diff-no-docker`, scoped to the core code the changes touched
