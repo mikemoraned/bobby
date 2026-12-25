@@ -35,10 +35,12 @@ Decisions taken before starting, as each changes what gets built. The user confi
 The second pass ordered the changes, after the survey. The user confirmed its decisions on
 2026-12-24 and 2026-12-25.
 
-- **The changes run in four phases, and each phase groups its tasks by rule.** Groundwork comes
-  first, so the later work lands on the new compiler and dependencies. Types, errors and
-  structure come next. Comments come after them, because a comment often states what a new name
-  or type can carry. Lints come last, because `just clippy` denies warnings. A phase per crate
+- **The changes run in five phases, and each phase groups its tasks by rule.** Groundwork comes
+  first, so the later work lands on the upgraded dependencies. Types, errors and structure come
+  next. Comments come after them, because a comment often states what a new name or type can
+  carry. Lints follow, because `just clippy` denies warnings. The toolchain moves last, because
+  the Docker base image for `1.101` must exist first, and no earlier change needs the new
+  compiler. A phase per crate
   was the alternative. Each commit would then mix every rule, which makes it harder to review.
 - **`detected_text` becomes an `Option`, and a migration rewrites each existing `""` to null.**
   The column then means one thing in every row, and the decoder needs no special case. Reading
@@ -147,21 +149,15 @@ Baselines and docs:
 
 #### Changes
 
-The survey's changes, in four phases. Within a phase, the groups follow one rule each.
+The survey's changes, in five phases. Within a phase, the groups follow one rule each.
 
 ##### Phase 1: groundwork
 
-The later phases land on the new compiler and the upgraded dependencies, so this phase comes
-first.
-
-Toolchain. `rust-toolchain.toml` pins `1.94`, and the latest stable is `1.101.0`, released on
-2026-12-22. The workspace edition, `2024`, is the latest that stable offers.
-
-* [ ] raise the `channel` in `rust-toolchain.toml` to `1.101`, and fix what the new compiler and Clippy report
+The later phases land on the upgraded dependencies, so this phase comes first.
 
 Upgrades:
 
-* [ ] raise `cot` from `0.6` to `0.8` in `skeet-appraise` and `skeet-feed`, only after the toolchain task, since `0.8` needs Rust 1.94 or later
+* [ ] raise `cot` from `0.6` to `0.8` in `skeet-appraise` and `skeet-feed`
 * [ ] raise `burn`, `burn-store` and `burn-import` in `crates/face-detection/Cargo.toml` to `0.22`, delete the `lzma-rust2` and `candle-core` pins and their comment if it builds without them, and stay on `0.20` otherwise
 
 Shared dependencies:
@@ -413,6 +409,17 @@ hand-written code. Phase 2 clears some of them first.
 * [ ] add `clippy::pedantic` to `[workspace.lints.clippy]`, allowing `must_use_candidate`, `missing_errors_doc`, `missing_panics_doc` and `doc_markdown`, and the five cast lints until the next task, and clear the other 82 pedantic warnings
 * [ ] remove the allowance of `cast_possible_truncation`, `cast_precision_loss`, `cast_sign_loss`, `cast_possible_wrap` and `cast_lossless`, and clear their 116 warnings with `try_from`, a lossless `From`, or an `#[expect]` with a reason
 * [ ] add the lint set this slice adopts to `.claude/shared/rules/rust.md`, in a commit of its own for `/claude-dev-push`, only after the lint tasks above
+
+##### Phase 5: toolchain
+
+The `rust` base image tag in `deploy/Dockerfile.cluster` and `deploy/Dockerfile.fly` equals the
+toolchain `channel`, as `.claude/rules/docker.md` describes. The toolchain moves only once Docker
+publishes a `rust:1.101-bookworm` image.
+
+Toolchain. `rust-toolchain.toml` pins `1.94`, and the latest stable is `1.101.0`, released on
+2026-12-22. The workspace edition, `2024`, is the latest that stable offers.
+
+* [ ] raise the `channel` in `rust-toolchain.toml` and the `rust` base image tag in `deploy/Dockerfile.cluster` and `deploy/Dockerfile.fly` to `1.101`, and fix what the new compiler and Clippy report, only once `rust:1.101-bookworm` exists
 
 #### Wrap-up
 
