@@ -157,7 +157,7 @@ The later phases land on the upgraded dependencies, so this phase comes first.
 
 Upgrades:
 
-* [ ] raise `cot` from `0.6` to `0.8` in `skeet-appraise` and `skeet-feed`
+* [x] raise `cot` from `0.6` to `0.8` in `skeet-appraise` and `skeet-feed`
 * [ ] raise `burn`, `burn-store` and `burn-import` in `crates/face-detection/Cargo.toml` to `0.22`, delete the `lzma-rust2` and `candle-core` pins and their comment if it builds without them, and stay on `0.20` otherwise
 
 Shared dependencies:
